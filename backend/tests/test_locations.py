@@ -3,7 +3,7 @@ Locations blueprint tests -- /api/locations and /api/locations/<slug>.
 
 Covers:
     - Default list excludes inactive
-    - include_inactive=true includes inactive
+    - include_inactive=true is ignored: inactive rows stay hidden
     - Accept-Language localizes name/description
     - Locale fallback: missing IT translation falls through to EN
     - GET by slug returns localized location
@@ -50,8 +50,9 @@ def test_list_returns_active_locations_default(client, make_location):
     assert inactive["id"] not in ids
 
 
-def test_list_includes_inactive_when_query_param_set(client, make_location):
-    """include_inactive=true returns active AND inactive rows."""
+def test_list_ignores_include_inactive_query_param(client, make_location):
+    """include_inactive=true must NOT expose inactive rows on the public,
+    unauthenticated list endpoint: the active filter always applies."""
     active = make_location(
         name="A1",
         translations={"en": {"name": "A1 EN"}},
@@ -66,8 +67,10 @@ def test_list_includes_inactive_when_query_param_set(client, make_location):
     assert resp.status_code == 200
     data = _decode_data(resp)
     ids = {row["id"] for row in data}
+    slugs = {row["slug"] for row in data}
     assert active["id"] in ids
-    assert inactive["id"] in ids
+    assert inactive["id"] not in ids
+    assert inactive["slug"] not in slugs
 
 
 def test_list_localizes_name_via_accept_language(client, make_location):

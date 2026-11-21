@@ -1,7 +1,7 @@
 """
 Locations endpoints under /api/locations.
 
-GET /api/locations            -- list active locations (or all with ?include_inactive=true)
+GET /api/locations            -- list active locations (inactive rows are never listed)
 GET /api/locations/<slug>     -- single location by slug
 
 Locale resolution: reads Accept-Language header (en|it|fr|es), defaults to 'en'.
@@ -105,26 +105,21 @@ _LOCATIONS_SELECT = """
 @bp.route("", methods=["GET"])
 def list_locations():
     """
-    List locations.
+    List active locations.
 
-    Query params:
-        include_inactive (str): 'true' to include is_active=0 rows; default false.
+    This is a public, unauthenticated read endpoint: it always filters on
+    is_active = 1 and accepts no parameter that widens the result to
+    inactive rows. Listing inactive locations belongs to a future
+    admin-gated endpoint.
 
     Response 200: { success: true, data: [<Location>, ...] }
     """
     lang = _resolve_language(request)
-    include_inactive = request.args.get("include_inactive", "").lower() == "true"
-
-    if include_inactive:
-        sql = _LOCATIONS_SELECT + " ORDER BY l.sort_order ASC, l.name ASC"
-        rows = fetch_all(sql, (lang,))
-    else:
-        sql = (
-            _LOCATIONS_SELECT
-            + " WHERE l.is_active = 1 ORDER BY l.sort_order ASC, l.name ASC"
-        )
-        rows = fetch_all(sql, (lang,))
-
+    sql = (
+        _LOCATIONS_SELECT
+        + " WHERE l.is_active = 1 ORDER BY l.sort_order ASC, l.name ASC"
+    )
+    rows = fetch_all(sql, (lang,))
     return success([_serialize_location(r) for r in rows])
 
 
