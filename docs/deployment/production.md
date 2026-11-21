@@ -121,10 +121,6 @@ sudo tee /etc/tdcweb/frontend.env > /dev/null <<'EOF'
 # resolveApiBaseURL throws at first SSR fetch.
 NUXT_FLASK_URL=http://127.0.0.1:9500
 
-# Required: opaque server-only secret for cookie signing.
-# Generate with: python3 -c 'import secrets; print(secrets.token_hex(32))'
-NUXT_COOKIE_SECRET=<replace>
-
 # Public (sent to client; safe).
 NUXT_PUBLIC_SITE_URL=https://thedreamerscave.club
 NUXT_PUBLIC_API_BASE=/api

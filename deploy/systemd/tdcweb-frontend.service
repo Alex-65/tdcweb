@@ -8,7 +8,6 @@
 #
 # Required env vars (set in /etc/tdcweb/frontend.env -- NOT committed):
 #   NUXT_FLASK_URL          http://127.0.0.1:9500
-#   NUXT_COOKIE_SECRET      <random 32+ chars; rotates invalidate refresh tokens>
 #   NUXT_PUBLIC_SITE_URL    https://thedreamerscave.club
 #   NUXT_PUBLIC_API_BASE    /api
 #
@@ -32,8 +31,8 @@ User=www-data
 Group=www-data
 WorkingDirectory=/data1/tdcweb/frontend
 
-# Production env file -- contains NUXT_FLASK_URL, NUXT_COOKIE_SECRET,
-# NUXT_PUBLIC_SITE_URL. NOT in the repo. Owned by root, mode 0640,
+# Production env file -- contains NUXT_FLASK_URL, NUXT_PUBLIC_SITE_URL,
+# NUXT_PUBLIC_API_BASE. NOT in the repo. Owned by root, mode 0640,
 # group www-data so the systemd service can read it.
 EnvironmentFile=/etc/tdcweb/frontend.env
 

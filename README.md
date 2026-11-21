@@ -265,9 +265,6 @@ REDIS_URL=redis://localhost:6379/0
 # Flask URL used by Nuxt SSR (server-to-server, bypasses Apache).
 NUXT_FLASK_URL=http://localhost:9502
 
-# Cookie signing secret. Generate with: openssl rand -hex 64
-NUXT_COOKIE_SECRET=change-me-in-production
-
 # Public site URL (canonical links, OpenGraph, sitemap).
 NUXT_PUBLIC_SITE_URL=http://localhost:9503
 

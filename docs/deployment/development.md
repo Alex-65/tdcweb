@@ -88,10 +88,6 @@ prefix — the old `VITE_*` names from the Vue+Vite era are obsolete.
 # Flask URL used by Nuxt SSR (server-to-server, bypasses nginx).
 NUXT_FLASK_URL=http://localhost:9502
 
-# Cookie signing secret for the H3 cookie module.
-# Generate a 64-char hex secret with:  openssl rand -hex 64
-NUXT_COOKIE_SECRET=change-me-in-production
-
 # Public site URL for canonical links, Open Graph, sitemap.
 NUXT_PUBLIC_SITE_URL=http://localhost:9503
 

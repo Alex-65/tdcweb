@@ -105,7 +105,6 @@ export default defineNuxtConfig({
 
   runtimeConfig: {
     flaskUrl: '',                             // NUXT_FLASK_URL (server only)
-    cookieSecret: '',                         // NUXT_COOKIE_SECRET
     public: {
       apiBase: '/api',                        // NUXT_PUBLIC_API_BASE (client-exposed)
       siteUrl: '',                            // NUXT_PUBLIC_SITE_URL

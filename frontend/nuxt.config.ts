@@ -43,7 +43,6 @@ export default defineNuxtConfig({
 
   runtimeConfig: {
     flaskUrl: process.env.NUXT_FLASK_URL || 'http://localhost:9502',
-    cookieSecret: process.env.NUXT_COOKIE_SECRET || 'dev-insecure-change-me',
     public: {
       apiBase: process.env.NUXT_PUBLIC_API_BASE || '/api',
       siteUrl: process.env.NUXT_PUBLIC_SITE_URL || 'http://localhost:9503',
