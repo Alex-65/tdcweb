@@ -110,12 +110,23 @@ class Config:
     # App version
     APP_VERSION = '0.1.0'
 
+    # CORS: browser origins allowed to call /api/* cross-origin. Production
+    # serves the site and the API from the same origin through Apache, so
+    # only the public site origins are listed; credentials are never
+    # allowed cross-origin.
+    CORS_ORIGINS = ('https://thedreamerscave.club', 'https://www.thedreamerscave.club')
+
 
 class DevelopmentConfig(Config):
     """Development configuration."""
 
     DEBUG = True
     TESTING = False
+    CORS_ORIGINS = Config.CORS_ORIGINS + (
+        'http://localhost:3000',
+        'http://localhost:5173',
+        'http://localhost:9503',
+    )
 
 
 class ProductionConfig(Config):

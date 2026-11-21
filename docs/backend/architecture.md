@@ -234,12 +234,18 @@ Global error handlers are registered in the app factory:
 
 ## CORS Configuration
 
-CORS is configured to allow requests from:
+Allowed origins come from the configuration's `CORS_ORIGINS`
+(`backend/app/config.py`):
 
-- `http://localhost:5173` (Vite default)
-- `http://localhost:3000`
-- `https://thedreamerscave.club`
-- `https://www.thedreamerscave.club`
+| Config | Allowed origins |
+|---|---|
+| `ProductionConfig` (and `TestingConfig`, via the base `Config`) | `https://thedreamerscave.club`, `https://www.thedreamerscave.club` |
+| `DevelopmentConfig` | the two above plus `http://localhost:3000`, `http://localhost:5173`, `http://localhost:9503` |
+
+`supports_credentials` is `False` in every configuration: no response
+carries `Access-Control-Allow-Credentials`. The browser reaches `/api/*`
+same-origin (Apache in production, the Nuxt dev server in development), so
+the auth cookies never ride a cross-origin request.
 
 Allowed methods: GET, POST, PUT, PATCH, DELETE, OPTIONS
 

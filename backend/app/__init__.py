@@ -37,14 +37,14 @@ def create_app(config_class=None):
     logger = logging.getLogger(__name__)
     logger.info(f"Starting TDC Backend v{app.config.get('APP_VERSION', 'unknown')}")
 
-    # Initialize CORS
+    # Initialize CORS: origins per configuration (production lists only the
+    # public site origins), never credentialed cross-origin requests.
     CORS(app, resources={
         r"/api/*": {
-            "origins": ["http://localhost:5173", "http://localhost:3000",
-                       "https://thedreamerscave.club", "https://www.thedreamerscave.club"],
+            "origins": list(app.config['CORS_ORIGINS']),
             "methods": ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
             "allow_headers": ["Content-Type", "Authorization", "X-Requested-With"],
-            "supports_credentials": True
+            "supports_credentials": False
         }
     })
 
