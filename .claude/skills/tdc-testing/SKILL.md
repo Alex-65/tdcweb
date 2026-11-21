@@ -38,7 +38,7 @@ Use this skill when:
 |---|---|
 | Schema | `tdcweb_test` (separate from dev `tdcweb`) |
 | User | `tdcweb` |
-| Password | `tdcweb` |
+| Password | the `DB_PASSWORD` value in `backend/.env` (untracked; never copy it into a tracked file) |
 | Strategy | conftest-managed session lifecycle + per-test cleanup fixtures |
 
 **Important**: the `tdcweb` user does NOT have CREATE DATABASE privilege. `_ensure_test_db_schema` in conftest is a **VERIFIER**, not a provisioner -- it asserts the schema exists and matches expected tables, raising loudly if not. The schema is provisioned out-of-band by an operator with root credentials before tests run.

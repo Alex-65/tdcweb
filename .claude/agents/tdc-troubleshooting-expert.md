@@ -31,7 +31,9 @@ the perimeter is unknown, `tdc-problem-isolator` maps it first.
   `backend/app/routes/api/` (`auth`, `events`, `health`, `locations`) under `/api`; every response
   goes through `app/utils/responses.py` (`{success, data}` / error envelope); the BFF and
   `useApiFetch` unwrap `.data`. Config from `FLASK_ENV` (`app/config.py` `get_config`);
-  `ProductionConfig` raises `KeyError` at import if `SECRET_KEY`/`JWT_SECRET_KEY` are unset.
+  an unset or unknown `FLASK_ENV` selects `ProductionConfig`, and `create_app` then raises
+  `ConfigurationError: <KEY> ...` (naming the key, never the value) if `SECRET_KEY`/`JWT_SECRET_KEY`
+  is missing, shorter than 32 characters or placeholder-shaped.
 - **Database.** `app/utils/db.py`: one `mysql.connector` pool per process (`DB_POOL_SIZE`, default 10),
   connection held in `g` per request and returned in `teardown_appcontext`; `get_cursor` commits or
   rolls back. A pool with every connection checked out raises immediately — it does not wait. If the

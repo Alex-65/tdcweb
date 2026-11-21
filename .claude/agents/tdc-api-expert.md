@@ -42,7 +42,8 @@ contract, keep it thin, and prove each route by status for both the accepted and
   An undecorated state-changing route is a defect.
 - **Forgery and origin.** State changes are never reachable by `GET`: the `tdc_access` cookie is
   `SameSite=Lax` and travels on cross-site top-level `GET`s. The Flask CORS allow-list in `create_app`
-  (credentials enabled) is not widened as a side effect of a route change.
+  (the configuration's `CORS_ORIGINS`, credentials not allowed) is not widened, and credentials are
+  not enabled, as a side effect of a route change.
 - **Validation.** Flask side: explicit checks of `request.get_json(silent=True) or {}`, and query integers
   clamped with a cap (`_parse_int`, `_MAX_LIMIT` in `routes/api/events.py`); BFF side: zod through
   `readValidatedBody`. Path and query values reach SQL only as `%s` parameters.

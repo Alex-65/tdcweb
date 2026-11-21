@@ -56,9 +56,9 @@ a query string or a response body the page can read.
 
 ## Secrets
 
-Name keys, never values: `JWT_SECRET_KEY`, `SECRET_KEY` (backend environment), the OAuth client secrets,
-`NUXT_COOKIE_SECRET` (defined in `nuxt.config.ts` runtime config, not consumed today). `ProductionConfig`
-must keep refusing to boot without its secrets. Never print a token or a credential, and never put one in
+Name keys, never values: `JWT_SECRET_KEY`, `SECRET_KEY` (backend environment), the OAuth client secrets.
+`ProductionConfig.validate()` must keep refusing to boot with a missing, short or placeholder-shaped
+secret. Never print a token or a credential, and never put one in
 a fixture or a log.
 
 ## Proving it

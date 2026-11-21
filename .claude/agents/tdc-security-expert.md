@@ -29,15 +29,16 @@ content.
   next request. Refresh rotation issues a new `jti` but nothing records or revokes the old one, and
   logout is a cookie clear only (`routes/api/auth.py`) — a stolen refresh token stays valid until it
   expires. That is known debt, not a new finding, unless the change makes it worse.
-- **Secrets at boot** — `backend/app/config.py`: `Config` carries public dev placeholders for
-  `SECRET_KEY`/`JWT_SECRET_KEY` and a default DB password; `ProductionConfig` reads the two keys with
-  `os.environ[...]` in its class body, which runs when `app.config` is imported — so, as written, any
-  process (dev and pytest included) fails at import unless both are in the environment or
-  `backend/.env`, and the placeholders are never what a running app uses. Keep that property when
-  config changes: a refactor that moves the read into a function silently re-enables the public
-  placeholders. `FLASK_ENV` selects the class (`get_config`). Nuxt's
-  `runtimeConfig.cookieSecret` and `flaskUrl` are server-only; only `runtimeConfig.public.*` reaches
-  the client. `cookieSecret` has a dev placeholder default and no code reads it today — the auth
+- **Secrets at boot** — `backend/app/config.py`: `Config` reads `SECRET_KEY`, `JWT_SECRET_KEY` and
+  `DB_PASSWORD` from the environment with no default (`None` when unset). `create_app` calls
+  `ProductionConfig.validate()` before anything boots; it raises `ConfigurationError`, naming the key
+  and never the value, for a secret that is missing, shorter than 32 characters, contains a
+  placeholder marker (`change`, `placeholder`, `example`, `dev-`, `insecure`, case-insensitive) or
+  equals any value in `backend/.env.example`. `FLASK_ENV` selects the class (`get_config`), and an
+  unset or unknown `FLASK_ENV` selects `ProductionConfig`; `dev.sh` and `backend/tests/conftest.py`
+  set it explicitly. Keep that property when config changes: a default for a secret, a skipped
+  `validate()` or a development default in `get_config` re-opens a guessable signing key. Nuxt's
+  `runtimeConfig.flaskUrl` is server-only; only `runtimeConfig.public.*` reaches the client. The auth
   cookies are not signed; their integrity is the JWT signature.
 - **BFF boundary** — `frontend/server/utils/cookies.ts` (`tdc_access` HttpOnly/Lax/Path=/;
   `tdc_refresh` HttpOnly/Strict/Path=/api/auth; `Secure` when `NODE_ENV=production`; clearing must
@@ -49,9 +50,13 @@ content.
   (`app/utils/auth_decorators.py`, in that order). Frontend `app/middleware/{auth,admin,staff}.ts` and
   `app/utils/auth-guard.ts` are navigation UX only. `POST /api/revalidate` asks Flask `/api/auth/me`
   and allows `admin` only, and rejects paths containing `..`, `//` or over 500 characters.
-- **Edge** — CORS in `backend/app/__init__.py` (fixed origin list, credentials allowed);
-  `apache/thedreamerscave-prod.conf` sets X-Frame-Options, nosniff, Referrer-Policy and
-  Permissions-Policy but no CSP and no HSTS. Dev servers bind `0.0.0.0` (`dev.sh`); the public dev
+- **Edge** — CORS in `backend/app/__init__.py` allows the active configuration's `CORS_ORIGINS`
+  (production: the two `thedreamerscave.club` origins; development adds the localhost dev ports) with
+  `supports_credentials=False`; `apache/thedreamerscave-prod.conf` sets a Content-Security-Policy
+  (`'unsafe-inline'` for scripts only, unset for `/trullo`), HSTS (`max-age=31536000`, no
+  `includeSubDomains`), X-Frame-Options, nosniff, Referrer-Policy and Permissions-Policy.
+  `backend/wsgi.py` run directly binds `127.0.0.1` and arms the debugger only with `FLASK_DEBUG=1`;
+  `dev.sh` still binds the dev servers to `0.0.0.0`; the public dev
   vhost adds Basic Auth, but direct reachability of `:9502`/`:9503` depends on the host firewall —
   verify, do not assume.
 - **Not present today** — no rate limiting or lockout on `/api/auth/login` (the kernel's Security Rules

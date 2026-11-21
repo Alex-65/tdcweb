@@ -23,7 +23,8 @@ You own how requests travel between tdcweb's processes and what the connections 
   `app/composables/useApiFetch.ts` `resolveApiBaseURL`.
 - **Production (repository artefacts)**: `apache/thedreamerscave-prod.conf` sends `/api/auth/` and
   `/api/revalidate` to Nuxt `127.0.0.1:9501`, other `/api/` to Flask `127.0.0.1:9500`
-  (`ProxyTimeout 60`), `/_nuxt/` as static files, everything else to Nuxt, and sets
+  (`ProxyPass ... timeout=60`, the per-worker form: `ProxyTimeout` is refused inside `<Location>`),
+  `/_nuxt/` as static files, everything else to Nuxt, and sets
   `X-Forwarded-Proto`/`X-Forwarded-Host`. `deploy/systemd/tdcweb-backend.service` runs gunicorn with
   4 workers × 8 threads (`gthread`), `--timeout 60`; `tdcweb-frontend.service` runs the Nitro server
   on `127.0.0.1:9501`. Whether these are installed and live is an operator fact: check before assuming
@@ -38,9 +39,11 @@ You own how requests travel between tdcweb's processes and what the connections 
   15 min) and `tdc_refresh` (HttpOnly, SameSite=Strict, Path=/api/auth, 7 days); `Secure` only when
   `NODE_ENV=production`. Flask never receives cookies; `server/middleware/auth-forward.ts` forwards
   the access token as a Bearer header.
-- **Origins**: Flask's CORS list in `backend/app/__init__.py` `create_app` allows
-  `localhost:5173`, `localhost:3000` and the two public domains with credentials — it lists neither
-  dev port, which is harmless only while every browser call goes through Nuxt same-origin.
+- **Origins**: Flask's CORS in `backend/app/__init__.py` `create_app` allows the active
+  configuration's `CORS_ORIGINS` (`backend/app/config.py`) with `supports_credentials=False`:
+  production lists only the two public domains, and `DevelopmentConfig` adds `localhost:3000`,
+  `localhost:5173` and `localhost:9503`. Every browser call goes through Nuxt same-origin, so no
+  product request depends on CORS.
 - **Not present**: no Redis or Celery client, no WebSocket or SSE in the product, no outbound HTTP to
   third parties, no client-IP derivation or `ProxyFix`, and no explicit timeout on `flaskFetch` /
   `useApiFetch` calls.
@@ -48,7 +51,8 @@ You own how requests travel between tdcweb's processes and what the connections 
 ## Rules
 
 1. **Timeouts and retries**: every outbound call you add or touch gets an explicit timeout chosen for
-   its caller (an SSR fetch must give up well before Apache's `ProxyTimeout 60`). Retries are bounded
+   its caller (an SSR fetch must give up well before the 60-second `timeout=60` of Apache's
+   `/api/` proxy). Retries are bounded
    and never re-send a non-idempotent request.
 2. **Proxy trust**: if code starts reading the client IP (rate limiting, the `access_logs` table),
    derive it only from hops you trust — Apache, then Nuxt — and list every consumer of the derived

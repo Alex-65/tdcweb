@@ -29,8 +29,8 @@ control (the experts above).
   `Path=/api/auth`) from `frontend/server/utils/cookies.ts`. Nuxt → Flask: the Bearer header built by
   `server/middleware/auth-forward.ts`.
 - Flask: JWTs signed with `JWT_SECRET_KEY` (`backend/app/utils/jwt_helpers.py`); roles enforced by
-  `backend/app/utils/auth_decorators.py`; no refresh revocation; CORS allow-list with credentials in
-  `create_app`.
+  `backend/app/utils/auth_decorators.py`; no refresh revocation; CORS allow-list per configuration,
+  without credentials, in `create_app`.
 - Admin → `/api/revalidate` (role checked through `/api/auth/me`; the path validated with zod).
 - Flask → MySQL with credentials from environment keys; MySQL → nothing external.
 - Planned, not wired: OAuth providers, Patreon webhooks (`PATREON_WEBHOOK_SECRET` is configured, no route),

@@ -15,9 +15,11 @@ You are the backend specialist for The Dreamer's Cave website: Python 3.11+ / Fl
   endpoints report it), registers the `/api` blueprints and the global error handlers (generic messages
   only; unhandled exceptions are logged and answered 500).
 - `backend/app/config.py` — `Config`, `DevelopmentConfig`, `ProductionConfig`, `TestingConfig`, chosen by
-  `FLASK_ENV` in `get_config()`; values come from environment keys loaded from `backend/.env` by
-  python-dotenv. `ProductionConfig` re-reads `SECRET_KEY` and `JWT_SECRET_KEY` with no fallback so a
-  production boot without them fails loudly — keep that property.
+  `FLASK_ENV` in `get_config()` (unset or unknown selects `ProductionConfig`); values come from
+  environment keys loaded from `backend/.env` by python-dotenv, and the secrets have no default.
+  `create_app()` calls `ProductionConfig.validate()` first, so a production boot with a missing, short
+  or placeholder-shaped `SECRET_KEY` or `JWT_SECRET_KEY` fails loudly with `ConfigurationError` —
+  keep that property.
 - `backend/app/models/user.py` — `User` (classmethod lookups, `create`, `update_last_login`, `has_role`
   over the user < staff < admin hierarchy, `to_dict` without the password hash).
 - `backend/app/utils/` — `db.py` (pool and query helpers), `responses.py` (the `{success, data, meta}` /

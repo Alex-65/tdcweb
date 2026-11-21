@@ -65,18 +65,20 @@ refutes or confirms it — not a generic OWASP campaign:
   authorization: a change that relies on them to protect data is a finding. `buildLoginRedirect`
   feeds `?redirect=` to a login page that does not exist yet (TD-015 in `docs/TECH_DEBT.md`): a
   change that consumes that parameter without TD-015's same-origin validation is a finding.
-- **Secrets at boot and the runtime-config split.** `backend/app/config.py`: `Config` carries public
-  placeholder defaults for `SECRET_KEY`, `JWT_SECRET_KEY` and `DB_PASSWORD`; `ProductionConfig` reads
-  `os.environ['SECRET_KEY']` and `os.environ['JWT_SECRET_KEY']` in its class body, so importing
-  `app.config` fails without them and no running process signs with a placeholder (introduced in
-  `8fcc73c` from the Phase 4 holistic review). `_secret()` in `jwt_helpers.py` refuses an empty key;
-  `get_config` picks the class from `FLASK_ENV`. In `frontend/nuxt.config.ts`, the `runtimeConfig`
-  keys `flaskUrl` and `cookieSecret` are server-only and only its `public` block reaches the
-  browser; `cookieSecret` has a placeholder default and nothing reads it (the auth cookies are not
-  signed; their integrity is the JWT signature). A change that moves the key reads out of the class
-  body or gives them a default, moves a secret into the `public` block, starts consuming
-  `cookieSecret` while its default stands, or puts a real
-  value in `backend/.env.example` or `frontend/.env.example` is a finding.
+- **Secrets at boot and the runtime-config split.** `backend/app/config.py`: `Config` reads
+  `SECRET_KEY`, `JWT_SECRET_KEY` and `DB_PASSWORD` from the environment with no default (they are
+  `None` when unset). `create_app` (`backend/app/__init__.py`) calls `ProductionConfig.validate()`
+  before anything boots, which raises `ConfigurationError` (naming the key, never the value) for a
+  missing secret, one shorter than 32 characters, one containing a placeholder marker (`change`,
+  `placeholder`, `example`, `dev-`, `insecure`, case-insensitive) or one equal to any value in
+  `backend/.env.example`. `get_config` picks the class from `FLASK_ENV`, and an unset or unknown
+  `FLASK_ENV` selects `ProductionConfig`; `dev.sh` and `backend/tests/conftest.py` set it
+  explicitly. `_secret()` in `jwt_helpers.py` refuses an empty key. In `frontend/nuxt.config.ts`, the
+  `runtimeConfig` key `flaskUrl` is server-only and only its `public` block reaches the browser; the
+  auth cookies are not signed (their integrity is the JWT signature). A change that gives a secret a
+  default, skips or weakens `validate()` or the production default of `get_config`, moves a secret
+  into the `public` block, or puts a real value in `backend/.env.example` or
+  `frontend/.env.example` is a finding.
 - **Admin-gated SSR cache revalidation and the shared cache.** `frontend/server/api/revalidate.post.ts`
   asks Flask `/api/auth/me` through `flaskFetch` and allows role `admin` only (401 when that call
   fails, 403 otherwise) before it validates the body with `revalidateSchema` (leading `/`, no `..`,
@@ -90,19 +92,23 @@ refutes or confirms it — not a generic OWASP campaign:
   and `/api/auth/` to Nuxt on 127.0.0.1:9501, declared before the `/api/` block that sends the rest
   to Flask on :9500; in dev, `routeRules` proxies only named Flask paths, and the comment in
   `frontend/nuxt.config.ts` records why a catch-all `/api` proxy would swallow the BFF. Flask's CORS
-  allow-list in `create_app` (`backend/app/__init__.py`) sets `supports_credentials`; it is inert
-  today only because Flask reads no cookie. The vhost sets `X-Frame-Options`,
-  `X-Content-Type-Options`, `Referrer-Policy` and `Permissions-Policy`, with no CSP (deferred in its
-  own comment) and no HSTS, and no code derives a client IP from a forwarding header. A reordering
-  that sends `/api/auth/` to Flask, a catch-all `/api` proxy, a widened origin list, Flask starting
-  to read cookies, a removed header, or trust in a client-settable `X-Forwarded-*` header is a
+  in `create_app` (`backend/app/__init__.py`) allows the `CORS_ORIGINS` of the active configuration
+  (production: the two `thedreamerscave.club` origins only; development adds the localhost dev
+  ports) with `supports_credentials` set to `False`. The vhost sets a `Content-Security-Policy`
+  (`'unsafe-inline'` for scripts only, everything else same-origin), `Strict-Transport-Security`
+  (`max-age=31536000`, no `includeSubDomains`), `X-Frame-Options`, `X-Content-Type-Options`,
+  `Referrer-Policy` and `Permissions-Policy`, and unsets the CSP for the `/trullo` service only; no
+  code derives a client IP from a forwarding header. A reordering that sends `/api/auth/` to Flask,
+  a catch-all `/api` proxy, a widened origin list, credentialed CORS, Flask starting to read
+  cookies, a removed or loosened header, or trust in a client-settable `X-Forwarded-*` header is a
   finding.
 - **Debug and bind exposure.** The production units bind loopback only (`--bind 127.0.0.1:9500` in
   `deploy/systemd/tdcweb-backend.service`, `HOST=127.0.0.1` in
   `deploy/systemd/tdcweb-frontend.service`) and carry `NoNewPrivileges`, `ProtectSystem=strict` and
   narrow `ReadWritePaths`. `dev.sh` starts `flask run --host=0.0.0.0` and `nuxt dev` on `0.0.0.0`
   without arming the Werkzeug debugger; `backend/wsgi.py` under `__main__` calls `app.run` with
-  `host='0.0.0.0'` and `debug=True`, which does. `dev.thedreamerscave.club` puts Basic Auth in front
+  `host='127.0.0.1'` and arms the debugger only when `FLASK_DEBUG` is exactly `1`.
+  `dev.thedreamerscave.club` puts Basic Auth in front
   of the dev ports, but whether :9502 and :9503 are reachable directly depends on the host firewall.
   A change that arms the debugger where a network can reach it (the debug option of `flask run` or
   its environment variable, a `dev.sh` path through `wsgi.py`), binds a production unit beyond
@@ -145,8 +151,8 @@ connection keys reach it only through the `backend/.env` that `load_dotenv()` in
 `backend/app/config.py` loads, so it cannot be isolated from real configuration: cite the recorded
 run from the brief and do not run it yourself. Your own backend proofs are synthetic and need no
 database. From your export's `backend/`, set `PYTHON_DOTENV_DISABLED=1`, `FLASK_ENV=testing`,
-`PYTHONDONTWRITEBYTECODE=1`, throwaway `SECRET_KEY` and `JWT_SECRET_KEY` (importing `app.config`
-raises `KeyError` without them, because `ProductionConfig` reads them in its class body), and
+`PYTHONDONTWRITEBYTECODE=1`, throwaway `SECRET_KEY` and `JWT_SECRET_KEY` (they have no default,
+and `_secret()` in `jwt_helpers.py` refuses an empty key when you sign or verify a token), and
 `DB_HOST=127.0.0.1 DB_PORT=1`, so that `init_pool` fails and `create_app` continues without a
 database. In a `-c` probe, replace `dotenv.load_dotenv` with a no-op before `import app`, build
 `create_app(TestingConfig)`, replace the `User` lookups and writes the path calls
@@ -172,8 +178,7 @@ the file `GOOGLE_CALENDAR_CREDENTIALS_PATH` names, the TLS key under
 `/etc/letsencrypt/live/unified-cert/` or the `dev.sh` logs under `.logs/`. Name keys, never values:
 `SECRET_KEY`, `JWT_SECRET_KEY`, `DB_PASSWORD`, `MAIL_PASSWORD`, `GOOGLE_CLIENT_SECRET`,
 `DISCORD_CLIENT_SECRET`, `FACEBOOK_CLIENT_SECRET`, `PATREON_CLIENT_SECRET`,
-`FACEBOOK_PAGE_ACCESS_TOKEN`, `PATREON_CREATOR_ACCESS_TOKEN`, `PATREON_WEBHOOK_SECRET`,
-`NUXT_COOKIE_SECRET`. The live Apache routing order and headers, the `Secure` flag on the real TLS
+`FACEBOOK_PAGE_ACCESS_TOKEN`, `PATREON_CREATOR_ACCESS_TOKEN`, `PATREON_WEBHOOK_SECRET`. The live Apache routing order and headers, the `Secure` flag on the real TLS
 path, the firewall exposure of the dev ports and the content and modes of `/etc/tdcweb/*.env` need
 live evidence: where a finding turns on one of them, say which property stays unproven.
 
@@ -255,7 +260,5 @@ DEFERRED | NONE`.
   first code for one of them creates a surface: review it under the nearest bullet above and name
   the threat it opens — a webhook that does not verify its signature, a provider token reaching the
   browser, rich text rendered unescaped, a write outside `UPLOAD_FOLDER`.
-- `list_locations` returns inactive locations to anonymous callers on `?include_inactive=true`. That
-  is a pre-existing observation, and a finding only for a subject that touches that route.
 - The obviously synthetic passwords of the user fixtures in `backend/tests/conftest.py` are not a
   finding; a real or real-looking credential in a fixture, a log or a snapshot is.
