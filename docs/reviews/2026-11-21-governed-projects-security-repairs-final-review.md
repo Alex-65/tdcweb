@@ -3,10 +3,10 @@
 **Work item:** `governed-projects-security-repairs`
 **Subject:** `a64d189..dda9466` (12 contiguous commits, every one with
 `Work-Item: governed-projects-security-repairs`)
-**Review point state:** NOT CLOSED. The closure round's Claude
-`tdc-security-reviewer` participant was NOT OBTAINED (see Closure round).
-Every ledger finding is repaired; no participant has an open finding other
-than L6, which is repaired in `dda9466` after the closure round.
+**Review point state:** CLOSED (operator-resolved, see Closing). The
+closure round's Claude `tdc-security-reviewer` participant was first NOT
+OBTAINED and was then obtained in a new session (see Closure round
+addendum). Every ledger finding is repaired.
 
 ## Contract
 
@@ -37,7 +37,8 @@ than L6, which is repaired in `dda9466` after the closure round.
 | Round | Range | Claude `tdc-code-reviewer` | Codex `tdc-code-reviewer` | Claude `tdc-security-reviewer` | Codex `tdc-security-reviewer` |
 |---|---|---|---|---|---|
 | INITIAL | `a64d189..3373c6d` | CHANGES_REQUESTED | CHANGES_REQUESTED | CHANGES_REQUESTED | CHANGES_REQUESTED |
-| CLOSURE | `3373c6d..81fe833` | APPROVED | CHANGES_REQUESTED (L6 only) | NOT OBTAINED | CHANGES_REQUESTED (L6 only) |
+| CLOSURE | `3373c6d..81fe833` | APPROVED | CHANGES_REQUESTED (L6 only) | NOT OBTAINED (obtained later, below) | CHANGES_REQUESTED (L6 only) |
+| CLOSURE (late participant) | `3373c6d..dda9466`, candidate `8d539f9` | n/a | n/a | APPROVED | n/a |
 
 The closure round's Claude security participant could not be launched: its
 contract changed in `81fe833`, Fleet wrote the new projection, and the
@@ -95,3 +96,21 @@ substituted.
 
 SIMPLIFICATION / REMOVAL: Remove the obsolete `devProxy` routing descriptions (done in `dda9466`)
 REPAIR EXECUTION: SMALL BATCH (initial round); DIRECT INTEGRATION (closure round, L6)
+
+## Closure round addendum: Claude `tdc-security-reviewer`
+
+Obtained in a new session with the current projection, on the closure brief
+plus the L6 second commit `dda9466` and its evidence. Verdict: APPROVED.
+All six ledger findings closed on valid, candidate-bound evidence; no
+material regression. It re-ran the three vhost tests (pass at head, ordering
+check fails with the `3373c6d` vhost) and a synthetic reload probe
+reproducing the L5 red. Non-blocking observations, closed or left as
+advisory: residual `devProxy` wording in `frontend/.env.example:7`,
+`docs/plans/pdp-v3.md:134`, dated spec/plan records and two code comments
+(all present before this work item; not ledger findings); a playbook sample
+comment citing "see section 6" where the named proxies are not listed.
+A secret-guard warning on two evidence lines (`SECRET_KEY:` label followed
+by `serving=no/yes`) was traced to a false positive: no value is present.
+
+CLOSURE: OPERATOR-RESOLVED (authorisation "Correggi e chiudi tu
+(Recommended)", operator decision 17, for the `dda9466` repair)
