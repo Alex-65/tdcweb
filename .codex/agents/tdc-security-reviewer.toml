@@ -86,8 +86,9 @@ refutes or confirms it — not a generic OWASP campaign:
   the admin gate after the cache removal, loosens the schema, or lets a page under a `prerender` or
   `swr` rule render per-user data (it would be cached and served to the next visitor) is a finding.
 - **Proxy split, origins and headers.** `apache/thedreamerscave-prod.conf` sends `/api/revalidate`
-  and `/api/auth/` to Nuxt on 127.0.0.1:9501, declared before the `/api/` block that sends the rest
-  to Flask on :9500; in dev, `routeRules` proxies only named Flask paths, and the comment in
+  and `/api/auth/` to Nuxt on 127.0.0.1:9501, declared after the `/api/` block that sends the rest
+  to Flask on :9500 (a later matching `<Location>` overrides an earlier one, so declaring the BFF
+  sections first sends them to Flask and returns tokens in the response body); in dev, `routeRules` proxies only named Flask paths, and the comment in
   `frontend/nuxt.config.ts` records why a catch-all `/api` proxy would swallow the BFF. Flask's CORS
   in `create_app` (`backend/app/__init__.py`) allows the `CORS_ORIGINS` of the active configuration
   (production: the two `thedreamerscave.club` origins only; development adds the localhost dev

@@ -112,9 +112,10 @@ export default defineNuxtConfig({
   },
 
   nitro: {
-    devProxy: {
-      '/api': { target: process.env.NUXT_FLASK_URL, changeOrigin: true },
-    },
+    // No `devProxy`: a catch-all `/api` devProxy runs before the
+    // server/api/* handlers and would swallow the BFF (`/api/auth/**`,
+    // `/api/revalidate`). Flask paths are proxied by named
+    // `routeRules.proxy` entries instead (see §6).
     prerender: {
       crawlLinks: true,
       routes: ['/sitemap.xml'],

@@ -22,9 +22,11 @@ You own how requests travel between tdcweb's processes and what the connections 
   `http://localhost:9502`) via `server/utils/flask-client.ts` `flaskFetch` and
   `app/composables/useApiFetch.ts` `resolveApiBaseURL`.
 - **Production (repository artefacts)**: `apache/thedreamerscave-prod.conf` sends `/api/auth/` and
-  `/api/revalidate` to Nuxt `127.0.0.1:9501`, other `/api/` to Flask `127.0.0.1:9500`
+  `/api/revalidate` to Nuxt `127.0.0.1:9501`, other `/api/` to Flask `127.0.0.1:9500` (the generic
+  `/api/` `<Location>` is declared first: a later matching `<Location>` overrides an earlier one)
   (`ProxyPass ... timeout=60`, the per-worker form: `ProxyTimeout` is refused inside `<Location>`),
-  `/_nuxt/` as static files, everything else to Nuxt, and sets
+  `/_nuxt/` meant as static files (still proxied to Nuxt: the server-level `ProxyPass /` wins over the
+  `Alias`, TECH_DEBT TD-019), everything else to Nuxt, and sets
   `X-Forwarded-Proto`/`X-Forwarded-Host`. `deploy/systemd/tdcweb-backend.service` runs gunicorn with
   4 workers × 8 threads (`gthread`), `--timeout 60`; `tdcweb-frontend.service` runs the Nitro server
   on `127.0.0.1:9501`. Whether these are installed and live is an operator fact: check before assuming

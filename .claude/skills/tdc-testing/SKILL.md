@@ -91,6 +91,7 @@ frontend/
 import os
 import pytest
 from app import create_app
+from app.config import TestingConfig
 from app.utils.db import get_db
 from app.utils.jwt_helpers import emit_access_token
 
@@ -117,7 +118,7 @@ def app():
     os.environ.setdefault('FLASK_ENV', 'testing')
     os.environ.setdefault('JWT_SECRET_KEY', 'test-jwt-secret-key-not-for-prod')
     os.environ.setdefault('SECRET_KEY', 'test-secret-key-not-for-prod')
-    flask_app = create_app('testing')
+    flask_app = create_app(TestingConfig)
     return flask_app
 
 

@@ -37,10 +37,14 @@ cd .. && ./dev.sh start
 | Development | `9502` | `9503` |
 | Production  | `9500` | `9501` |
 
-In dev, the Nuxt dev server proxies `/api/**` to Flask via Nitro's
-`devProxy` (configured in `frontend/nuxt.config.ts`). The browser only
-ever talks to Nuxt on `:9503` — direct hits to `:9502` work but are
-not the expected request path.
+In dev, Nuxt serves the BFF routes itself (`/api/auth/**`,
+`/api/revalidate`, from `frontend/server/api/`) and proxies only the
+named Flask paths (`/api/locations`, `/api/events`, `/api/health` and
+their sub-paths) through the `routeRules.proxy` entries in
+`frontend/nuxt.config.ts`. There is no catch-all `/api` proxy (a Nitro
+`devProxy` on `/api` would swallow the BFF). The browser only ever
+talks to Nuxt on `:9503`; direct hits to `:9502` work but are not the
+expected request path.
 
 ## `dev.sh` — unified dev-server manager
 

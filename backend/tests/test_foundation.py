@@ -18,8 +18,11 @@ weak secrets.
 """
 from __future__ import annotations
 
-import importlib
+import os
 import secrets
+import subprocess
+import sys
+from pathlib import Path
 
 import pytest
 
@@ -225,21 +228,29 @@ def test_get_config_defaults_to_production(monkeypatch, env, expected):
     assert get_config().__name__ == expected
 
 
-def test_config_has_no_secret_or_db_password_fallbacks(monkeypatch):
+def test_config_has_no_secret_or_db_password_fallbacks():
     """With the variables absent, the config carries None, not a literal.
 
-    Kept last in this module: it reloads app.config (with load_dotenv
-    disabled so backend/.env cannot repopulate the variables) and restores
-    it afterwards.
+    Runs in a fresh interpreter: importing app.config again inside this
+    process (importlib.reload) would leave create_app bound to a stale
+    ProductionConfig class, so a later default-production boot in the same
+    process could skip validate(). load_dotenv is disabled in the child so
+    backend/.env cannot repopulate the variables.
     """
-    for key in (*_SECRET_KEYS, "DB_PASSWORD"):
-        monkeypatch.delenv(key, raising=False)
-    monkeypatch.setattr("dotenv.load_dotenv", lambda *a, **kw: False)
-    try:
-        importlib.reload(_config)
-        for key in (*_SECRET_KEYS, "DB_PASSWORD"):
-            assert getattr(_config.Config, key) is None, key
-            assert getattr(_config.ProductionConfig, key) is None, key
-    finally:
-        monkeypatch.undo()
-        importlib.reload(_config)
+    keys = (*_SECRET_KEYS, "DB_PASSWORD")
+    env = {k: v for k, v in os.environ.items() if k not in keys}
+    child = (
+        "import dotenv; dotenv.load_dotenv = lambda *a, **kw: False\n"
+        "import app.config as c\n"
+        f"for key in {keys!r}:\n"
+        "    assert getattr(c.Config, key) is None, key\n"
+        "    assert getattr(c.ProductionConfig, key) is None, key\n"
+        "print('NO_FALLBACKS')\n"
+    )
+    result = subprocess.run(
+        [sys.executable, "-B", "-c", child],
+        cwd=Path(_config.__file__).resolve().parents[1],
+        env=env, capture_output=True, text=True, timeout=60,
+    )
+    assert result.returncode == 0, result.stderr[-2000:]
+    assert result.stdout.strip() == "NO_FALLBACKS"

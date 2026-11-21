@@ -52,6 +52,18 @@ Work item `governed-projects-security-repairs`.
 - `apache/thedreamerscave-prod.conf` failed `apache2ctl configtest`:
   `ProxyTimeout` is not allowed inside `<Location>`. The `/api/` block now
   uses the per-worker `ProxyPass ... timeout=60`.
+- `apache/thedreamerscave-prod.conf` sent `/api/auth/**` and
+  `/api/revalidate` to Flask: a later matching `<Location>` overrides an
+  earlier one, and the generic `/api/` block came last. It now comes first,
+  so the BFF paths reach Nuxt (login sets the HttpOnly cookies instead of
+  returning tokens in the body). `backend/tests/test_apache_vhost.py` keeps
+  the order, the BFF/Flask targets and the CSP/HSTS lines from regressing.
+- `backend/tests/test_foundation.py`: the no-fallback config test reloaded
+  `app.config` in the test process, leaving `create_app` bound to a stale
+  `ProductionConfig`; it now runs in a fresh interpreter.
+- Development runbook and playbook no longer describe a catch-all `/api`
+  `devProxy`; Nuxt proxies only the named Flask paths through
+  `routeRules.proxy`.
 - `frontend/server/api/revalidate.post.ts`: its comment claimed a precise
   prefix match. It over-invalidates paths that share Nitro's 16-character
   escaped key prefix (extra cache misses, never stale content); documented in

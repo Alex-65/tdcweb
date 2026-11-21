@@ -16,7 +16,8 @@ production. It supersedes any pre-Nuxt deployment notes.
 ```
    Internet --> :443 Apache (TLS, unified-cert)
                   |
-                  +--> /_nuxt/, /favicon.ico    --> static disk
+                  +--> /_nuxt/, /favicon.ico    --> static disk (intended; still
+                  |                                 proxied to Nuxt, TD-019)
                   +--> /api/auth/**             --> :9501 Nuxt (BFF)
                   +--> /api/revalidate          --> :9501 Nuxt (BFF)
                   +--> /api/**  (other)         --> :9500 Flask
@@ -355,8 +356,12 @@ ls /etc/letsencrypt/renewal-hooks/deploy/
   Nuxt node -- Apache catches them first).
 
 - **Apache `/api/auth/` and `/api/revalidate` MUST be declared
-  before `/api/`.** Apache evaluates `<Location>` blocks in source
-  order; the more specific path must appear first.
+  after `/api/`.** Apache merges `<Location>` sections in source
+  order and a later matching section overrides an earlier one, so
+  the generic `/api/` block comes first and the more specific BFF
+  paths follow it. Declared the other way round, `/api/auth/**`
+  and `/api/revalidate` reach Flask: login returns the tokens in
+  the JSON body and no HttpOnly cookie is set.
 
 ---
 

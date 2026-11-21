@@ -246,6 +246,68 @@ buffer for deferred work.
 - **Close when:** `npm audit` in `frontend/` reports 0 vulnerabilities
   for that chain.
 
+### 🟡 TD-019 · Production vhost proxies `/_nuxt/` and `/favicon.ico` to Nuxt instead of serving them from disk
+
+- **Source:** work item `governed-projects-security-repairs`, FINAL review
+  initial round (2026-11-21), observation of the Claude code and security
+  eyes; measured on a private Apache copy.
+- **Issue:** in `apache/thedreamerscave-prod.conf` the server-level
+  `ProxyPass / http://127.0.0.1:9501/` takes precedence over
+  `Alias /_nuxt/` and `Alias /favicon.ico`, so a request for
+  `/_nuxt/<file>` is answered by Nuxt (a missing file returned Nuxt's
+  JSON 404, not Apache's). The `immutable` `Cache-Control` in the
+  `<Directory>` block therefore never applies, and assets fail with the
+  Nuxt node down.
+- **Why it's open:** pre-existing since the vhost was written, and not a
+  security property. The fix (`ProxyPass /_nuxt/ !` and
+  `ProxyPass /favicon.ico !` before the catch-all) changes production
+  serving to the on-disk path `/data1/tdcweb/frontend/.output/public/`,
+  which can only be proven against the deployed layout: if that path is
+  wrong, every page loses its assets.
+- **Impact:** performance and availability (no long-lived asset caching,
+  assets depend on the Nuxt process). Pages render correctly today.
+- **Resolution trigger:** the first production deploy of the Nuxt stack
+  (Phase 6 vhost swap), when `.output/public/` exists at the aliased path.
+- **Close when:** `curl -sI https://thedreamerscave.club/_nuxt/<built
+  asset>` returns `Cache-Control: public, max-age=31536000, immutable`
+  from Apache, and a missing `/_nuxt/` file returns Apache's 404.
+
+### 🟡 TD-020 · Development servers listen on every interface
+
+- **Source:** work item `governed-projects-security-repairs` (2026-11-21),
+  implementation report finding 6 and FINAL review observation.
+- **Issue:** `dev.sh` starts Flask and Nuxt with `--host 0.0.0.0`, and
+  `frontend/nuxt.config.ts` sets `devServer.host: '0.0.0.0'`. `wsgi.py`
+  run directly now binds `127.0.0.1` and the Werkzeug debugger is off
+  unless `FLASK_DEBUG=1`, but the dev servers started by `dev.sh` are
+  reachable from any host that can reach the dev machine.
+- **Why it's open:** outside the security-repair rows, and whether the
+  dev servers must be reachable from other hosts (remote browser testing)
+  is an operator decision.
+- **Impact:** the dev API and dev site, with dev-database data, are
+  exposed on the network interfaces of the dev host.
+- **Resolution trigger:** the operator decides whether development must
+  be reachable off-host.
+- **Close when:** `dev.sh` and `devServer.host` bind `127.0.0.1` (or the
+  operator records that off-host access is intended and how it is
+  restricted).
+
+### 🟢 TD-021 · The production CSP will block TipTap's injected styles
+
+- **Source:** work item `governed-projects-security-repairs`, FINAL review
+  initial round (2026-11-21), observation of the Claude security eye.
+- **Issue:** the vhost CSP sets `style-src 'self'`. TipTap injects
+  `<style>` elements by default, which that policy blocks (a browser
+  pass measured `style-src-elem` violations for an injected `<style>`).
+- **Why it's open:** no TipTap editor exists yet; there is nothing to
+  change today.
+- **Impact:** when the admin rich-text editor lands, its styling breaks
+  in production only (dev has no CSP).
+- **Resolution trigger:** the first commit that mounts `@tiptap/vue-3`.
+- **Close when:** the editor is created with `injectCSS: false` and its
+  CSS bundled, or the CSP gains a nonce for it, and a browser pass behind
+  the vhost CSP shows no violations on the editor page.
+
 ---
 
 ## Closed items
