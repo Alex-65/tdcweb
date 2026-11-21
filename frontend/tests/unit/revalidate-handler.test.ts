@@ -228,5 +228,34 @@ describe('POST /api/revalidate', () => {
       expect(storageRemoveItemMock).toHaveBeenCalledWith('_:locationsdreamer.HashOne.json')
       expect(storageRemoveItemMock).toHaveBeenCalledWith('_:locationsdreamer.HashTwo.json')
     })
+
+    it('over-invalidates distinct paths that share the 16-char escaped prefix (inherent in Nitro keys)', async () => {
+      // Nitro stores both /locations/dreamerscave and /locations/dreamvision
+      // under the same escaped prefix "locationsdreamer" -- its key carries
+      // no more of the pathname -- so revalidating one also clears the
+      // other. Over-invalidation costs a cache miss, never stale or wrong
+      // content. Likewise non-word stripping makes /blog/a-b and /blog/ab
+      // collide.
+      storageGetKeysMock.mockResolvedValue([
+        '_:locationsdreamer.CaveHash.json', // cached /locations/dreamerscave
+        '_:locationsdreamer.VisionHash.json', // cached /locations/dreamvision
+        '_:blogab.HyphenHash.json', // cached /blog/a-b
+      ])
+      passBody({ path: '/locations/dreamerscave' })
+
+      await revalidateHandler({} as H3Event)
+
+      expect(storageRemoveItemMock).toHaveBeenCalledTimes(2)
+      expect(storageRemoveItemMock).toHaveBeenCalledWith('_:locationsdreamer.CaveHash.json')
+      expect(storageRemoveItemMock).toHaveBeenCalledWith('_:locationsdreamer.VisionHash.json')
+
+      storageRemoveItemMock.mockClear()
+      passBody({ path: '/blog/ab' })
+
+      await revalidateHandler({} as H3Event)
+
+      expect(storageRemoveItemMock).toHaveBeenCalledTimes(1)
+      expect(storageRemoveItemMock).toHaveBeenCalledWith('_:blogab.HyphenHash.json')
+    })
   })
 })

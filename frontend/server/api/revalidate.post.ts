@@ -34,10 +34,15 @@ import type { User } from '~/types/user'
  * Because we don't know the hash suffix at revalidate time (and there may
  * be multiple entries per path -- different query strings, different
  * `varies` headers), we list keys under the per-path prefix and remove
- * each match. This is precise (no neighbouring paths affected) and
- * observable in tests. If Nitro changes its key format, the handler
- * silently no-ops -- the worst case is staleness until next SWR tick,
- * never wrong content.
+ * each match. The prefix is exactly as precise as Nitro's own key, which
+ * keeps only the first 16 word characters of the pathname: distinct paths
+ * sharing that escaped prefix (`/locations/dreamerscave` and
+ * `/locations/dreamvision` -> `locationsdreamer`; `/blog/a-b` and
+ * `/blog/ab` -> `blogab`) are cleared together. This over-invalidation
+ * costs extra cache misses, never stale or wrong content, and is not a
+ * security issue: the endpoint is admin-gated and only removes entries.
+ * If Nitro changes its key format, the handler silently no-ops -- the
+ * worst case is staleness until next SWR tick, never wrong content.
  *
  * Response shape: 200 { revalidated: <path> }. Note this endpoint does
  * NOT use the Flask `{success, data}` envelope -- the envelope is a Flask
