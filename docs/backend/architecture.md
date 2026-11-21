@@ -248,20 +248,33 @@ Allowed methods: GET, POST, PUT, PATCH, DELETE, OPTIONS
 ### Development
 
 ```bash
-flask run --host=0.0.0.0 --port=9500
+python wsgi.py               # binds 127.0.0.1:$FLASK_PORT (default 9502), debugger off
+FLASK_DEBUG=1 python wsgi.py # same bind, Werkzeug debugger on (local use only)
 ```
+
+`python wsgi.py` always binds loopback, and enables the Werkzeug debugger
+only when `FLASK_DEBUG` is exactly `1`: the debugger executes arbitrary code
+for anyone who can reach it.
 
 ### Production (Gunicorn)
 
 ```bash
-gunicorn -w 4 -b 0.0.0.0:9500 wsgi:app
+gunicorn -w 4 -b 127.0.0.1:9500 wsgi:app
 ```
+
+Gunicorn binds loopback; Apache is the only public listener
+(`deploy/systemd/tdcweb-backend.service`).
 
 **File:** `backend/wsgi.py`
 
 ```python
 from app import create_app
 app = create_app()
+
+if __name__ == '__main__':
+    port = int(os.environ.get('FLASK_PORT', Config.FLASK_PORT))
+    debug = os.environ.get('FLASK_DEBUG') == '1'
+    app.run(host='127.0.0.1', port=port, debug=debug)
 ```
 
 ## Security Considerations
