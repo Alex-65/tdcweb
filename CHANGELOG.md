@@ -227,9 +227,10 @@ operator-driven and follows the runbook authored here.
 - Actual production deployment (operator-driven, runbook is the
   contract). Phase 7 will provide post-deploy smoke + Core Web Vitals
   verification.
-- Strict CSP policy: Phase 6 vhost ships permissive CSP (Nuxt emits
-  some inline scripts in payload). A strict policy lands in a future
-  hardening pass once the inline-script surface is measured.
+- Strict CSP policy: the Phase 6 vhost shipped no Content-Security-Policy
+  header at all (corrected 2026-11-21: an earlier wording said
+  "permissive CSP"). A CSP and HSTS were added to the vhost by the
+  governed-projects-security-repairs work item.
 
 ## [Phase 5 (Documentation + skill catch-up)] -- 2026-04-25
 

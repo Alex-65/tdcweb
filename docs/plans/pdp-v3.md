@@ -338,7 +338,8 @@ production-build smoke.
   See The Music" (3 occurrences); `/dashboard` (`ssr: false`) is empty
   SPA shell with no auth content in the HTML payload.
 - **7.3 BFF login round-trip**: Nitro returns 401 on bad creds with
-  CSP / X-Frame-Options security headers (Nitro origin), confirming
+  a Nitro-origin response (Nitro sets no CSP or X-Frame-Options;
+  those headers come only from the production Apache vhost), confirming
   the BFF chain is hit (not Flask via devProxy bypass). Full happy-
   path was already verified during Phase 4 end-of-phase smoke
   (login -> me -> revalidate -> logout chain on real MySQL with
