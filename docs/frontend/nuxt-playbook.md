@@ -609,6 +609,14 @@ await $fetch('/api/revalidate', {
 })
 ```
 
+The snippet is simplified. The real handler (`frontend/server/api/revalidate.post.ts`)
+lists Nitro cache keys under a per-path prefix, and that prefix is exactly as
+precise as Nitro's own key, which keeps only the first 16 word characters of
+the pathname. Distinct paths sharing that escaped prefix (for example
+`/locations/dreamerscave` and `/locations/dreamvision`) are cleared together:
+extra cache misses, never stale or wrong content. The endpoint stays
+admin-gated and only removes entries.
+
 ### 6.4 Prerender scope
 
 ```typescript

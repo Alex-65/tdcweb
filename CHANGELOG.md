@@ -5,6 +5,65 @@ All notable changes to The Dreamer's Cave website project will be documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Security repairs for governed projects] -- 2026-11-21
+
+Work item `governed-projects-security-repairs`.
+
+### Security
+
+- `GET /api/locations` no longer honours `?include_inactive=true`: it always
+  filters on `is_active = 1` (`backend/app/routes/api/locations.py`). See
+  `docs/api/locations.md`.
+- `python wsgi.py` binds `127.0.0.1` (was `0.0.0.0`) and enables the Werkzeug
+  debugger only when `FLASK_DEBUG` is exactly `1` (was always on).
+- `backend/app/config.py`: the `SECRET_KEY` / `JWT_SECRET_KEY` literal
+  fallbacks and the `DB_PASSWORD` default are gone; the values come from the
+  environment or are `None`. New `ConfigurationError` and
+  `ProductionConfig.validate()`, called by `create_app` for production, refuse
+  a missing secret, one shorter than 32 characters, one containing a
+  placeholder marker (`change`, `placeholder`, `example`, `dev-`, `insecure`;
+  case-insensitive) or one equal to any value in `backend/.env.example`.
+- CORS origins come from `CORS_ORIGINS` per configuration (production and
+  testing: the two `thedreamerscave.club` origins; development adds
+  `localhost:3000`, `:5173`, `:9503`), and `supports_credentials` is `False`
+  everywhere.
+- `apache/thedreamerscave-prod.conf`: adds `Content-Security-Policy`
+  (`script-src` allows `'unsafe-inline'` for Nuxt's inline payload; unset under
+  `/trullo`) and `Strict-Transport-Security: max-age=31536000`.
+- The tracked dev database password in `docs/deployment/development.md` and
+  `README.md` was replaced with a placeholder.
+
+### Changed
+
+- `get_config()` selects `ProductionConfig` when `FLASK_ENV` is unset or
+  unknown (it defaulted to development). Development and tests set
+  `FLASK_ENV` explicitly (`dev.sh`, `tests/conftest.py`). Production now needs
+  `FLASK_ENV=production` and random 32+ character secrets in
+  `/etc/tdcweb/backend.env`; the old "ProductionConfig raises `KeyError` at
+  import" behaviour no longer exists.
+- `register_api_routes` builds the parent `api` blueprint per call, so the
+  factory can run more than once in a process.
+- Removed the unused `runtimeConfig.cookieSecret` / `NUXT_COOKIE_SECRET` from
+  the Nuxt config, `frontend/.env.example`, the systemd frontend unit and the
+  runbooks (no code read it; the auth cookies are not signed by Nuxt).
+
+### Fixed
+
+- `apache/thedreamerscave-prod.conf` failed `apache2ctl configtest`:
+  `ProxyTimeout` is not allowed inside `<Location>`. The `/api/` block now
+  uses the per-worker `ProxyPass ... timeout=60`.
+- `frontend/server/api/revalidate.post.ts`: its comment claimed a precise
+  prefix match. It over-invalidates paths that share Nitro's 16-character
+  escaped key prefix (extra cache misses, never stale content); documented in
+  the handler, the playbook (section 6.3) and covered by a vitest.
+
+### Documentation
+
+- New `docs/api/locations.md`; `docs/backend/architecture.md` (configuration,
+  secrets, CORS, entry points), `docs/deployment/production.md` (secret
+  requirements, CSP/HSTS `curl -I` check), `docs/deployment/development.md`
+  and `README.md` updated.
+
 ## [One design agent: the UI design eye is tdc-design-enforcer] -- 2026-11-17
 
 Work item `design-enforcer-rename`.

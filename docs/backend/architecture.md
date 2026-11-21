@@ -98,6 +98,30 @@ Three configuration classes:
 
 Environment variables are loaded from `.env` via python-dotenv.
 
+`get_config()` reads `FLASK_ENV`; an unset or unknown value selects
+`ProductionConfig` (the safe default is the class that validates its
+secrets). Development and tests must say so explicitly: `dev.sh` exports
+`FLASK_ENV=development` and `tests/conftest.py` sets `FLASK_ENV=testing`.
+
+### Secrets
+
+`SECRET_KEY`, `JWT_SECRET_KEY` and `DB_PASSWORD` have no literal fallback:
+they come from the environment (`backend/.env` in development,
+`/etc/tdcweb/backend.env` in production) or are `None`.
+
+`create_app()` calls `ProductionConfig.validate()` for the production class
+before anything else boots. It raises `ConfigurationError` (naming the key,
+never the value) when `SECRET_KEY` or `JWT_SECRET_KEY` is:
+
+- missing or empty;
+- shorter than 32 characters;
+- containing a placeholder marker, case-insensitive (`change`,
+  `placeholder`, `example`, `dev-`, `insecure`);
+- equal to any value assigned in `backend/.env.example`.
+
+Generate production values with
+`python3 -c 'import secrets; print(secrets.token_hex(32))'`.
+
 ## Database Layer
 
 **File:** `backend/app/utils/db.py`
@@ -286,7 +310,8 @@ if __name__ == '__main__':
 ## Security Considerations
 
 1. **SQL Injection Prevention**: Always use parameterized queries
-2. **CORS**: Restricted to specific origins
-3. **Environment Variables**: Secrets never in code
-4. **Error Messages**: Generic messages in production
-5. **Input Validation**: Validate all user input (TODO: implement validators)
+2. **CORS**: Restricted per configuration (see CORS Configuration); no credentialed CORS
+3. **Environment Variables**: Secrets never in code; production refuses weak ones at boot
+4. **Public reads**: `GET /api/locations` and `/api/locations/<slug>` never return inactive rows ([docs/api/locations.md](../api/locations.md))
+5. **Error Messages**: Generic messages in production
+6. **Input Validation**: Validate all user input (TODO: implement validators)

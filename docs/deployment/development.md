@@ -62,6 +62,13 @@ not the expected request path.
 
 ### Backend — `backend/.env`
 
+`SECRET_KEY`, `JWT_SECRET_KEY` and `DB_PASSWORD` have no default in
+`backend/app/config.py`: set them here. `dev.sh` starts Flask with
+`FLASK_ENV=development`; any other launch must set it too, because an unset
+or unknown `FLASK_ENV` selects `ProductionConfig`, which refuses placeholder
+or short (< 32 characters) secrets. `python wsgi.py` binds `127.0.0.1` and
+turns the Werkzeug debugger on only with `FLASK_DEBUG=1`.
+
 ```env
 FLASK_APP=wsgi.py
 FLASK_ENV=development

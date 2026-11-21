@@ -67,10 +67,14 @@ sudo install -d -m 0750 -o root -g www-data /etc/tdcweb
 sudo tee /etc/tdcweb/backend.env > /dev/null <<'EOF'
 FLASK_ENV=production
 
-# Required (ProductionConfig raises KeyError at import without these).
+# Required. create_app() calls ProductionConfig.validate() and refuses to
+# boot (ConfigurationError naming the key) when either secret is missing,
+# shorter than 32 characters, contains a placeholder marker (change,
+# placeholder, example, dev-, insecure; case-insensitive) or equals a value
+# in backend/.env.example. An unset FLASK_ENV also selects production.
 # Generate fresh with: python3 -c 'import secrets; print(secrets.token_hex(32))'
-SECRET_KEY=<replace>
-JWT_SECRET_KEY=<replace>
+SECRET_KEY=<random 32+ characters>
+JWT_SECRET_KEY=<random 32+ characters>
 
 # Database
 DB_HOST=localhost
@@ -188,8 +192,10 @@ curl -s http://127.0.0.1:9501/ | grep -c "You Can See The Music"
 
 If either service fails to start, `journalctl -u tdcweb-backend -n 50`
 or `journalctl -u tdcweb-frontend -n 50` shows the cause. Most common:
-missing env var (loud KeyError for `SECRET_KEY`/`JWT_SECRET_KEY`) or
-build artifact missing.
+missing env var, a `ConfigurationError` from `ProductionConfig.validate()`
+(a `SECRET_KEY`/`JWT_SECRET_KEY` that is missing, shorter than 32 characters or
+placeholder-shaped; the message names the key, never the value) or build
+artifact missing.
 
 ### 4.5 Apache vhost swap
 
@@ -234,7 +240,20 @@ curl -s -X POST https://thedreamerscave.club/api/auth/login \
      -H "Content-Type: application/json" \
      -d '{"email":"x","password":"y"}' | head
 # expected: enveloped error, 401
+
+# Security headers (Content-Security-Policy, Strict-Transport-Security, ...)
+# are set by the vhost on every response except /trullo (no CSP there).
+curl -sI https://thedreamerscave.club/ | grep -i -E "content-security-policy|strict-transport-security"
+# expected: both headers present; HSTS is max-age=31536000, no includeSubDomains
+curl -sI https://thedreamerscave.club/api/health | grep -i -E "content-security-policy|strict-transport-security"
+# expected: both headers present
+curl -sI https://thedreamerscave.club/trullo | grep -i content-security-policy
+# expected: no output (the TDC CSP is unset for this external service)
 ```
+
+The CSP allows `'unsafe-inline'` for scripts only (Nuxt's inline SSR payload);
+everything else is same-origin. If a page breaks after the vhost swap, check
+the browser console for CSP violations first.
 
 ---
 

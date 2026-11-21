@@ -240,6 +240,7 @@ npm run test:watch              # vitest, watch mode
 | [docs/backend/architecture.md](docs/backend/architecture.md) | Flask architecture |
 | [docs/deployment/development.md](docs/deployment/development.md) | Local dev setup |
 | [docs/api/health.md](docs/api/health.md) | Health check endpoints |
+| [docs/api/locations.md](docs/api/locations.md) | Public locations endpoints |
 | [docs/plans/pdp-v2.md](docs/plans/pdp-v2.md) | Historical project plan (Vue + Vite era) |
 | [docs/superpowers/specs/](docs/superpowers/specs/) | Per-phase architectural specs |
 | [docs/superpowers/plans/](docs/superpowers/plans/) | Per-phase task-level plans |
@@ -247,6 +248,12 @@ npm run test:watch              # vitest, watch mode
 ## Environment Variables
 
 ### Backend `backend/.env`
+
+`SECRET_KEY`, `JWT_SECRET_KEY` and `DB_PASSWORD` have no default in
+`backend/app/config.py`: set them in the environment. An unset or unknown
+`FLASK_ENV` selects `ProductionConfig`, which refuses to boot with a missing,
+short (< 32 characters) or placeholder-shaped secret, so development must set
+`FLASK_ENV=development` explicitly (`dev.sh` does).
 
 ```env
 FLASK_ENV=development
