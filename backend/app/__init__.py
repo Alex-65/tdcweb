@@ -5,7 +5,7 @@ from flask import Flask, jsonify
 from flask_cors import CORS
 import logging
 
-from app.config import get_config
+from app.config import ProductionConfig, get_config
 from app.utils.db import init_pool, close_connection
 
 
@@ -24,6 +24,9 @@ def create_app(config_class=None):
     # Load configuration
     if config_class is None:
         config_class = get_config()
+    if issubclass(config_class, ProductionConfig):
+        # Fail closed before anything boots with a weak or public secret.
+        config_class.validate()
     app.config.from_object(config_class)
 
     # Configure logging

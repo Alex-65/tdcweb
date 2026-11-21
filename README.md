@@ -255,7 +255,7 @@ JWT_SECRET_KEY=your-jwt-secret
 DB_HOST=localhost
 DB_NAME=tdcweb
 DB_USER=tdcweb
-DB_PASSWORD=tdcweb
+DB_PASSWORD=<your-dev-db-password>
 REDIS_URL=redis://localhost:6379/0
 ```
 

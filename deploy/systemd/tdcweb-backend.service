@@ -20,10 +20,12 @@
 #   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET (and Discord/Facebook/Patreon
 #   keys per Config base class)
 #
-# Phase 4 holistic-review hard requirement: SECRET_KEY and JWT_SECRET_KEY
-# MUST be set; ProductionConfig at backend/app/config.py raises KeyError
-# at import if missing (no fallback). A boot without those vars will fail
-# loud rather than silently inherit the public dev placeholders.
+# Hard requirement: SECRET_KEY and JWT_SECRET_KEY MUST be set to random
+# values of 32+ characters. create_app() calls ProductionConfig.validate()
+# (backend/app/config.py), which refuses to boot when either is missing,
+# shorter than 32 characters, contains a placeholder marker (change,
+# placeholder, example, dev-, insecure; case-insensitive) or equals any
+# value in backend/.env.example. FLASK_ENV unset also selects production.
 
 Description=TDC Flask 3 backend (gunicorn on :9500)
 Documentation=file:///data1/tdcweb/docs/deployment/production.md

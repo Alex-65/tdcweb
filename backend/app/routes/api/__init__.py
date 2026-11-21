@@ -10,18 +10,22 @@ deferred to a future phase if/when API surface needs explicit versioning.
 """
 from flask import Blueprint
 
-# Main API blueprint -- /api/ prefix matches frontend BFF + arch spec.
-api_bp = Blueprint('api', __name__, url_prefix='/api')
-
 
 def register_api_routes(app):
     """
     Register all API route blueprints.
 
+    The parent 'api' blueprint is built per call so the application factory
+    can run more than once in one process (Flask refuses setup calls on a
+    blueprint that is already registered).
+
     Args:
         app: Flask application instance
     """
     from app.routes.api import auth, events, health, locations
+
+    # Main API blueprint -- /api/ prefix matches frontend BFF + arch spec.
+    api_bp = Blueprint('api', __name__, url_prefix='/api')
 
     # Register sub-blueprints
     api_bp.register_blueprint(health.bp)

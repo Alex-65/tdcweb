@@ -1,20 +1,54 @@
 """
 Flask application configuration.
-Loads settings from environment variables with sensible defaults.
+Loads settings from environment variables. Secrets and the database
+password have no default: they come from the environment (backend/.env in
+development, /etc/tdcweb/backend.env in production) or are None.
 """
 import os
+from pathlib import Path
+
 from dotenv import load_dotenv
 
 # Load .env file
 load_dotenv()
+
+# The committed sample env file; any value in it is public and must never
+# be accepted as a production secret.
+ENV_EXAMPLE_PATH = Path(__file__).resolve().parent.parent / '.env.example'
+
+# Case-insensitive substrings that mark a value as a placeholder.
+_PLACEHOLDER_MARKERS = ('change', 'placeholder', 'example', 'dev-', 'insecure')
+
+_MIN_SECRET_LENGTH = 32
+
+
+class ConfigurationError(RuntimeError):
+    """The configuration is unsafe to boot with. Messages never carry values."""
+
+
+def _env_example_values():
+    """Return the set of non-empty values assigned in ENV_EXAMPLE_PATH."""
+    try:
+        text = ENV_EXAMPLE_PATH.read_text(encoding='utf-8')
+    except FileNotFoundError:
+        return set()
+    values = set()
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith('#') or '=' not in line:
+            continue
+        value = line.split('=', 1)[1].strip().strip('"').strip("'")
+        if value:
+            values.add(value)
+    return values
 
 
 class Config:
     """Base configuration class."""
 
     # Flask
-    SECRET_KEY = os.environ.get('SECRET_KEY', 'dev-secret-key-change-in-production')
-    JWT_SECRET_KEY = os.environ.get('JWT_SECRET_KEY', 'jwt-secret-key-change-in-production')
+    SECRET_KEY = os.environ.get('SECRET_KEY')
+    JWT_SECRET_KEY = os.environ.get('JWT_SECRET_KEY')
     FLASK_PORT = int(os.environ.get('FLASK_PORT', 9502))
 
     # Database
@@ -22,7 +56,7 @@ class Config:
     DB_PORT = int(os.environ.get('DB_PORT', 3306))
     DB_NAME = os.environ.get('DB_NAME', 'tdcweb')
     DB_USER = os.environ.get('DB_USER', 'tdcweb')
-    DB_PASSWORD = os.environ.get('DB_PASSWORD', 'tdcweb')
+    DB_PASSWORD = os.environ.get('DB_PASSWORD')
     DB_POOL_SIZE = int(os.environ.get('DB_POOL_SIZE', 10))
 
     # Redis
@@ -87,19 +121,36 @@ class DevelopmentConfig(Config):
 class ProductionConfig(Config):
     """Production configuration.
 
-    Hard requirement: SECRET_KEY and JWT_SECRET_KEY MUST come from the
-    environment, with no fallback. The base Config provides dev placeholders
-    so local boots and pytest do not need real secrets, but a prod boot with
-    those placeholders would let anyone who can read this file mint admin
-    JWTs (the placeholder string is public). We re-read the env here without
-    a default so a missing var raises KeyError at module import / app boot
-    rather than silently inheriting the dev placeholder.
+    Hard requirement: SECRET_KEY and JWT_SECRET_KEY come from the
+    environment and are strong. create_app() calls validate() for this
+    class before anything else boots, so a production boot with a missing,
+    short or placeholder-shaped secret fails loudly instead of signing
+    admin JWTs with a guessable key.
     """
 
     DEBUG = False
     TESTING = False
-    SECRET_KEY = os.environ['SECRET_KEY']
-    JWT_SECRET_KEY = os.environ['JWT_SECRET_KEY']
+
+    @classmethod
+    def validate(cls):
+        """Refuse missing, short (< 32 chars) or placeholder-shaped secrets.
+
+        A value is placeholder-shaped when it contains a placeholder marker
+        (case-insensitive) or equals any value in backend/.env.example.
+        Raises ConfigurationError naming the key; never the value.
+        """
+        example_values = _env_example_values()
+        for key in ('SECRET_KEY', 'JWT_SECRET_KEY'):
+            value = getattr(cls, key, None)
+            if not value:
+                raise ConfigurationError(f'{key} is not set')
+            if len(value) < _MIN_SECRET_LENGTH:
+                raise ConfigurationError(
+                    f'{key} is shorter than {_MIN_SECRET_LENGTH} characters'
+                )
+            lowered = value.lower()
+            if value in example_values or any(m in lowered for m in _PLACEHOLDER_MARKERS):
+                raise ConfigurationError(f'{key} looks like a placeholder value')
 
 
 class TestingConfig(Config):
@@ -115,11 +166,16 @@ config = {
     'development': DevelopmentConfig,
     'production': ProductionConfig,
     'testing': TestingConfig,
-    'default': DevelopmentConfig
+    'default': ProductionConfig
 }
 
 
 def get_config():
-    """Get configuration based on FLASK_ENV environment variable."""
-    env = os.environ.get('FLASK_ENV', 'development')
+    """Get configuration based on FLASK_ENV environment variable.
+
+    An unset or unknown FLASK_ENV selects ProductionConfig: the safe
+    default is the one that validates its secrets. Development and tests
+    must say so explicitly (dev.sh and tests/conftest.py do).
+    """
+    env = os.environ.get('FLASK_ENV', 'production')
     return config.get(env, config['default'])

@@ -7,19 +7,25 @@ Verifies:
   - JWT type-claim is enforced
   - User model create + fetch with fixture cleanup
   - Role hierarchy (admin >= staff >= user)
-  - ProductionConfig refuses to inherit dev secret placeholders (rule 16
-    HIGH finding from Phase 4 holistic review)
+  - A production boot refuses missing, short (< 32 chars) or
+    placeholder-shaped SECRET_KEY / JWT_SECRET_KEY, and accepts strong
+    random ones
+  - FLASK_ENV unset (or unknown) selects ProductionConfig
+  - No secret or DB password literal fallback remains in the config
 
-If all pass, the foundation is ready and prod cannot boot with the public
-dev secrets.
+If all pass, the foundation is ready and prod cannot boot with public or
+weak secrets.
 """
 from __future__ import annotations
 
 import importlib
-import os
+import secrets
 
 import pytest
 
+import app.config as _config
+from app import create_app
+from app.config import ConfigurationError, ProductionConfig, get_config
 from app.models.user import User
 from app.utils.jwt_helpers import issue_access_token, issue_refresh_token, verify_token
 from app.utils.password import hash_password, verify_password
@@ -110,40 +116,130 @@ def test_user_role_hierarchy(admin_user, staff_user, fresh_user):
     assert not admin_user.has_role("superadmin")
 
 
-def test_production_config_rejects_missing_secrets(monkeypatch):
-    """ProductionConfig MUST raise KeyError if SECRET_KEY or JWT_SECRET_KEY
-    are not set in the environment, so a fresh prod boot cannot silently
-    inherit the dev placeholder strings (which are public in the repo).
+# ------------------------------------------------- production secret validation
+#
+# create_app(ProductionConfig) calls ProductionConfig.validate() before
+# anything else boots. The tests set the class attributes directly (the
+# values the environment would have provided) and replace init_pool with a
+# no-op so an accepted boot never touches a database.
 
-    Phase 4 holistic-review HIGH finding: the base Config provides dev
-    fallbacks like 'jwt-secret-key-change-in-production'. Anyone reading the
-    repo knew the value; a prod deploy that forgot the env var would have
-    issued admin JWTs signed with that string. ProductionConfig now overrides
-    with `os.environ['...']` (no default) so the misconfig fails at class
-    instantiation rather than silently downgrading security.
+_SECRET_KEYS = ("SECRET_KEY", "JWT_SECRET_KEY")
 
-    Test mechanics: app.config calls `load_dotenv()` at module-eval, which
-    re-populates env vars from backend/.env on every reload. To exercise
-    the "no env, no fallback" path we (a) clear the secrets from os.environ
-    and (b) patch load_dotenv to a no-op so the reload doesn't undo our
-    deletion. After the reload, the ProductionConfig class body evaluates
-    `os.environ['SECRET_KEY']` with no key set and raises KeyError, which
-    is the misconfig-fails-loud guarantee we want.
+
+def _strong_secret() -> str:
+    return secrets.token_urlsafe(48)  # 64 URL-safe characters
+
+
+@pytest.fixture
+def prod_secrets(monkeypatch):
+    """Give ProductionConfig strong secrets and a no-op pool; return a setter."""
+    monkeypatch.setattr("app.init_pool", lambda app: None)
+    for key in _SECRET_KEYS:
+        monkeypatch.setattr(ProductionConfig, key, _strong_secret())
+
+    def _set(key: str, value):
+        monkeypatch.setattr(ProductionConfig, key, value)
+
+    return _set
+
+
+def test_production_boot_accepts_strong_random_secrets(prod_secrets):
+    app = create_app(ProductionConfig)
+    assert app.config["DEBUG"] is False
+
+
+@pytest.mark.parametrize("key", _SECRET_KEYS)
+@pytest.mark.parametrize("value", [None, ""])
+def test_production_boot_refuses_missing_secret(prod_secrets, key, value):
+    prod_secrets(key, value)
+    with pytest.raises(ConfigurationError, match=f"{key} is not set"):
+        create_app(ProductionConfig)
+
+
+@pytest.mark.parametrize("key", _SECRET_KEYS)
+def test_production_boot_refuses_short_secret(prod_secrets, key):
+    prod_secrets(key, secrets.token_hex(15) + "z")  # 31 characters
+    with pytest.raises(ConfigurationError, match=f"{key} is shorter than 32"):
+        create_app(ProductionConfig)
+
+
+@pytest.mark.parametrize("key", _SECRET_KEYS)
+@pytest.mark.parametrize("marker", ["CHANGE", "placeholder", "Example", "dev-", "insecure"])
+def test_production_boot_refuses_placeholder_shaped_secret(prod_secrets, key, marker):
+    prod_secrets(key, marker + secrets.token_hex(20))
+    with pytest.raises(ConfigurationError, match=f"{key} looks like a placeholder"):
+        create_app(ProductionConfig)
+
+
+def test_production_boot_refuses_value_copied_from_env_example(
+    prod_secrets, monkeypatch, tmp_path
+):
+    """A marker-free value that appears in .env.example is still refused."""
+    copied = secrets.token_hex(24)  # 48 chars, no placeholder marker
+    example = tmp_path / ".env.example"
+    example.write_text(f"# sample\nFLASK_ENV=production\nSOME_KEY='{copied}'\n")
+    monkeypatch.setattr(_config, "ENV_EXAMPLE_PATH", example)
+
+    prod_secrets("JWT_SECRET_KEY", copied)
+    with pytest.raises(ConfigurationError, match="JWT_SECRET_KEY looks like a placeholder"):
+        create_app(ProductionConfig)
+
+
+def test_production_boot_refuses_every_real_env_example_secret(prod_secrets):
+    """Each secret value shipped in backend/.env.example is refused.
+
+    Values are read and compared, never printed."""
+    values = _config._env_example_values()
+    assert values, "backend/.env.example yielded no values"
+    for key in _SECRET_KEYS:
+        for value in values:
+            prod_secrets(key, value)
+            with pytest.raises(ConfigurationError):
+                create_app(ProductionConfig)
+        prod_secrets(key, _strong_secret())
+
+
+def test_refusal_message_never_carries_the_value(prod_secrets):
+    value = "change" + secrets.token_hex(20)
+    prod_secrets("SECRET_KEY", value)
+    with pytest.raises(ConfigurationError) as excinfo:
+        create_app(ProductionConfig)
+    assert value not in str(excinfo.value)
+
+
+@pytest.mark.parametrize(
+    "env, expected",
+    [
+        (None, "ProductionConfig"),
+        ("production", "ProductionConfig"),
+        ("development", "DevelopmentConfig"),
+        ("testing", "TestingConfig"),
+        ("prod", "ProductionConfig"),  # unknown name -> safe default
+    ],
+)
+def test_get_config_defaults_to_production(monkeypatch, env, expected):
+    if env is None:
+        monkeypatch.delenv("FLASK_ENV", raising=False)
+    else:
+        monkeypatch.setenv("FLASK_ENV", env)
+    assert get_config().__name__ == expected
+
+
+def test_config_has_no_secret_or_db_password_fallbacks(monkeypatch):
+    """With the variables absent, the config carries None, not a literal.
+
+    Kept last in this module: it reloads app.config (with load_dotenv
+    disabled so backend/.env cannot repopulate the variables) and restores
+    it afterwards.
     """
-    monkeypatch.delenv("SECRET_KEY", raising=False)
-    monkeypatch.delenv("JWT_SECRET_KEY", raising=False)
-    # Stop dotenv from re-reading the .env file during the reload.
+    for key in (*_SECRET_KEYS, "DB_PASSWORD"):
+        monkeypatch.delenv(key, raising=False)
     monkeypatch.setattr("dotenv.load_dotenv", lambda *a, **kw: False)
-
-    import app.config as _config
-
-    with pytest.raises(KeyError):
+    try:
         importlib.reload(_config)
-
-    # Restore module state for downstream tests: re-set placeholders so the
-    # reload succeeds and other tests using the imported Config see the
-    # expected values.
-    monkeypatch.setenv("SECRET_KEY", "dev-secret-key-change-in-production")
-    monkeypatch.setenv("JWT_SECRET_KEY", "jwt-secret-key-change-in-production")
-    monkeypatch.undo()  # restore real load_dotenv for any later importer
-    importlib.reload(_config)
+        for key in (*_SECRET_KEYS, "DB_PASSWORD"):
+            assert getattr(_config.Config, key) is None, key
+            assert getattr(_config.ProductionConfig, key) is None, key
+    finally:
+        monkeypatch.undo()
+        importlib.reload(_config)

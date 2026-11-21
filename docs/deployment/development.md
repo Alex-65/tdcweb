@@ -73,7 +73,7 @@ DB_HOST=localhost
 DB_PORT=3306
 DB_NAME=tdcweb
 DB_USER=tdcweb
-DB_PASSWORD=tdcweb
+DB_PASSWORD=<your-dev-db-password>
 
 # Redis / Celery
 REDIS_URL=redis://localhost:6379/0
@@ -107,7 +107,7 @@ NUXT_PUBLIC_API_BASE=/api
 
 ```sql
 CREATE DATABASE tdcweb CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-CREATE USER 'tdcweb'@'localhost' IDENTIFIED BY 'tdcweb';
+CREATE USER 'tdcweb'@'localhost' IDENTIFIED BY '<your-dev-db-password>';
 GRANT ALL PRIVILEGES ON tdcweb.* TO 'tdcweb'@'localhost';
 FLUSH PRIVILEGES;
 ```
