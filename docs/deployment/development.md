@@ -102,8 +102,9 @@ NUXT_FLASK_URL=http://localhost:9502
 # Public site URL for canonical links, Open Graph, sitemap.
 NUXT_PUBLIC_SITE_URL=http://localhost:9503
 
-# API base path as seen by the browser (resolved by nginx in prod,
-# by Nitro devProxy in dev).
+# API base path as seen by the browser (resolved by Apache in prod,
+# by Nuxt in dev: BFF routes served by Nitro, named Flask paths via
+# routeRules.proxy).
 NUXT_PUBLIC_API_BASE=/api
 ```
 
@@ -154,7 +155,7 @@ curl -I http://localhost:9503/
 ### Nuxt → Flask proxy (dev)
 
 ```bash
-curl http://localhost:9503/api/health   # served by Flask via Nitro devProxy
+curl http://localhost:9503/api/health   # served by Flask via the routeRules.proxy entry
 ```
 
 ## Frontend tooling
@@ -162,7 +163,7 @@ curl http://localhost:9503/api/health   # served by Flask via Nitro devProxy
 ```bash
 cd frontend
 
-npm run dev                    # Nuxt dev on :9503 (HMR, devtools, devProxy to Flask)
+npm run dev                    # Nuxt dev on :9503 (HMR, devtools, named routeRules.proxy to Flask)
 npm run build                  # Production build to .output/
 npm run preview                # Serve the built prod output locally
 npm run generate               # Static site generate (SSG only)

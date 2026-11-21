@@ -499,7 +499,7 @@ const favorites = await api<Favorite[]>('/api/user/favorites')
 
 During SSR, Nuxt's server calls Flask at `http://localhost:9500/api/...` via `useRuntimeConfig().flaskUrl` (server-to-server loopback — bypasses nginx).
 
-In the browser, the same path goes to `/api/...` relative, resolved by nginx (prod) or Nitro devProxy (dev).
+In the browser, the same path goes to `/api/...` relative, resolved by Apache (prod) or, in dev, by Nuxt: the BFF routes are Nitro handlers and the named Flask paths go through `routeRules.proxy`.
 
 On hydration, `useFetch` does NOT re-fetch — it reuses the payload from SSR. Force client-side re-fetch with `{ server: false, lazy: true }`.
 
@@ -1010,7 +1010,8 @@ Rule of thumb: any action that calls `crypto`, `Date.now()`,
 
 TDC uses a **hybrid BFF**: only auth routes (`server/api/auth/**`) and
 `server/api/revalidate` are Nuxt server routes. All other `/api/**`
-proxy directly to Flask via nginx (prod) or Nitro devProxy (dev).
+proxy directly to Flask via Apache (prod) or the named `routeRules.proxy`
+entries in `nuxt.config.ts` (dev; there is no catch-all `/api` proxy).
 
 ### 11.2 Event handler shape
 

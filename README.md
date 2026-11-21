@@ -25,8 +25,10 @@ The repository ships with a `dev.sh` helper that manages both processes.
 - Flask API: <http://localhost:9502>
 - Nuxt frontend: <http://localhost:9503>
 
-The Nuxt dev server proxies `/api/**` to Flask via Nitro's `devProxy` — in
-development the browser only talks to Nuxt on `:9503`.
+The Nuxt dev server serves the BFF routes (`/api/auth/**`, `/api/revalidate`)
+itself and proxies only the named Flask paths through `routeRules.proxy` (no
+catch-all `/api` proxy) — in development the browser only talks to Nuxt on
+`:9503`.
 
 ## Project Structure
 
