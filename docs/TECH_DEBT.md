@@ -29,6 +29,18 @@ buffer for deferred work.
 
 ## Open items
 
+### 🟡 TD-022 · Rotate the credentials that were in this repository
+
+- **Source:** work item `governed-projects-security-repairs`, operator decision 23 (2026-11-22).
+- **Issue:** These credentials were in this repository; the tracked copies are removed, so the old values stay in git history. Operator decision 23 of work item `governed-projects-security-repairs` (2026-11-22): rotate only credentials that were in a repository, one at a time. No value is written here. The repository is readable only by the operator (GitHub). Credentials to rotate:
+  - Development MySQL user `tdcweb`: new password as `DB_PASSWORD` in `/data1/tdcweb-dev/backend/.env`, and in every other development or test env file that uses the same user (the `tdcweb_test` tests). The old value was tracked in `docs/deployment/development.md`, `README.md` and `.claude/skills/tdc-testing/SKILL.md` (removed in `929975c` and the contracts follow-up).
+- **Why it's open:** the operator rotates them one at a time.
+- **Impact:** anyone who can read the repository history holds working credentials.
+- **Resolution trigger:** the operator rotates them.
+- **Close when:** every credential above is rotated and its old value is refused.
+
+---
+
 ### 🟢 TD-008 · 2 location palettes missing from `main.css`
 
 - **Source:** Task 2.3 (uncommitted in working tree, 2026-04-23)
