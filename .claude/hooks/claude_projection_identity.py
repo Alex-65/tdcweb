@@ -48,6 +48,7 @@ import os
 import pathlib
 import re
 import importlib.util
+import inspect
 import stat
 import subprocess
 import tempfile
@@ -806,14 +807,16 @@ def review_pin(source: str, prompt: object) -> str | None:
 
 
 def resolve_delicate_for(harness: str, path: str) -> dict:
-    """{catalog_id, tier, model, effort} of the CURRENT installed policy's delicate escalation on
+    """{catalog_id, tier, model, effort[, cyber_access_program]} of the CURRENT installed policy's delicate escalation on
     one (harness, dispatch path), for an agent the catalog need not register."""
     catalog = installed_policy()
     resolver = _resolver()
     if hasattr(resolver, "resolve_delicate"):
-        resolved = resolver.resolve_delicate(catalog, harness, path)
-        return {"catalog_id": catalog["catalog_id"], "tier": resolved["tier"],
-                "model": resolved["model"], "effort": resolved["effort"]}
+        resolved = resolver.resolve_delicate(catalog, harness, path,
+                                             **_program_aware(resolver.resolve_delicate))
+        return _with_program({"catalog_id": catalog["catalog_id"], "tier": resolved["tier"],
+                              "model": resolved["model"], "effort": resolved["effort"]},
+                             resolved)
     # A RESOLVER THAT PREDATES THE STORE has no project-free entry point; its catalog, verified
     # by its own `load_catalog`, is read exactly as its `resolve(..., delicate=True)` reads it.
     capability = catalog["harnesses"].get(harness, {}).get("paths", {}).get(path)
@@ -823,14 +826,39 @@ def resolve_delicate_for(harness: str, path: str) -> dict:
     row = catalog["tiers"][tier].get(harness)
     if not isinstance(row, dict):
         raise Unproven(f"tier {tier!r} declares no row for harness {harness!r}")
-    return {"catalog_id": catalog["catalog_id"], "tier": tier, "model": row["model"],
-            "effort": row["effort"] if capability.get("effort") == "PINNABLE" else None}
+    return _with_program({"catalog_id": catalog["catalog_id"], "tier": tier,
+                          "model": row["model"],
+                          "effort": row["effort"] if capability.get("effort") == "PINNABLE"
+                          else None}, row)
+
+
+def _program_aware(entry) -> dict:
+    """`{"access_program": True}` when the deployed resolver's `entry` takes that keyword, else
+    `{}`. This module carries a resolved program into its answer (`_with_program`), so it declares
+    it to a resolver that asks (finding L2 of work item `codex-daybreak-access-program`); a
+    resolver that predates the field neither asks nor can resolve a program, so it is called as
+    before."""
+    try:
+        return ({"access_program": True}
+                if "access_program" in inspect.signature(entry).parameters else {})
+    except (TypeError, ValueError):
+        return {}
+
+
+def _with_program(answer: dict, source: dict) -> dict:
+    """`answer` plus `cyber_access_program`, ONLY when the resolver's answer (or the tier cell
+    it read) carries one: a tier that requests no program yields exactly the four-key answer it
+    always did, so no consumer, comparison or serialised record sees a new key."""
+    if "cyber_access_program" in source:
+        answer["cyber_access_program"] = source["cyber_access_program"]
+    return answer
 
 
 def resolve_policy_for(project: str, agent: str, harness: str, path: str, *,
                        delicate: bool = False, revision: str | None = None) -> dict:
-    """{catalog_id, tier, model, effort} the CURRENT catalog selects for one (project, agent,
-    harness, dispatch path[, delicate?]). THE SAME RESOLVER the Claude governed launch uses
+    """{catalog_id, tier, model, effort[, cyber_access_program]} the CURRENT catalog selects for
+    one (project, agent, harness, dispatch path[, delicate?]); `cyber_access_program` is present
+    only when the resolved tier requests one. THE SAME RESOLVER the Claude governed launch uses
     (`canonical/policy/fleet_policy_resolve.py`), parameterised by harness and path so a
     governed Codex launch shares one meaning of a tier with the governed Claude launch rather
     than a second resolver that happens to agree with it today. `delicate=True` resolves the
@@ -844,9 +872,10 @@ def resolve_policy_for(project: str, agent: str, harness: str, path: str, *,
     CURRENT installed policy; a revision id is that exact retained revision, or a refusal."""
     resolver = _resolver()
     catalog = installed_policy(revision)
-    resolved = resolver.resolve(catalog, project, agent, harness, path, delicate=delicate)
-    return {"catalog_id": catalog["catalog_id"], "tier": resolved["tier"],
-            "model": resolved["model"], "effort": resolved["effort"]}
+    resolved = resolver.resolve(catalog, project, agent, harness, path, delicate=delicate,
+                                **_program_aware(resolver.resolve))
+    return _with_program({"catalog_id": catalog["catalog_id"], "tier": resolved["tier"],
+                          "model": resolved["model"], "effort": resolved["effort"]}, resolved)
 
 
 def canonical_identity(raw: str, project_dir: pathlib.Path | str | None = None,
