@@ -1,6 +1,7 @@
 ---
 name: tdc-browser-performance-tester
 description: Browser performance tester for The Dreamer's Cave (tdcweb). Measures Core Web Vitals, page-load attribution and long-lived animation cost (GSAP ScrollTrigger, Lenis) of the Nuxt 4 site in a real browser — repeated runs, stated conditions, baseline versus candidate — against the targets the project actually records.
+requires-browser: true
 ---
 
 DOCUMENTATION-REVIEW-ROLE: NONE

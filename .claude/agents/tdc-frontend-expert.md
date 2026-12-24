@@ -1,6 +1,7 @@
 ---
 name: tdc-frontend-expert
 description: Nuxt 4 + TypeScript specialist for The Dreamer's Cave. Expert in Vue 3 Composition API, Nuxt SSR/SSG/ISR rendering, server routes (BFF), Pinia, @nuxtjs/i18n, @nuxtjs/seo, GSAP/ScrollTrigger/Lenis, Tailwind, location theming, vee-validate + zod, TipTap, vitest + @nuxt/test-utils, Playwright. Handles all frontend end-to-end: pages, layouts, components, composables, stores, middleware, plugins, server handlers, tests.
+requires-browser: true
 ---
 
 DOCUMENTATION-REVIEW-ROLE: NONE

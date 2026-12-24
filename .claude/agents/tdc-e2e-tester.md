@@ -1,6 +1,7 @@
 ---
 name: tdc-e2e-tester
 description: End-to-end tester for The Dreamer's Cave. Drives the running dev application in a real browser through the Playwright MCP (1920x1080) — public pages across locales, the BFF auth chain (login, refresh, me, logout), role guards and their refusals — against the dev instance only, with synthetic data it cleans up.
+requires-browser: true
 ---
 
 DOCUMENTATION-REVIEW-ROLE: NONE

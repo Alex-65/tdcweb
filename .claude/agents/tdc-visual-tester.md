@@ -1,6 +1,7 @@
 ---
 name: tdc-visual-tester
 description: Visual regression tester for The Dreamer's Cave. Captures baseline and candidate screenshots of the running dev application through the Playwright MCP under identical conditions, across the location palettes, locales and viewports a change touches, and classifies every difference as intended or not. Observes and reports; design judgement belongs to the design eye (`tdc-design-enforcer`).
+requires-browser: true
 ---
 
 DOCUMENTATION-REVIEW-ROLE: NONE

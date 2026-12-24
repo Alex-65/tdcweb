@@ -1,6 +1,7 @@
 ---
 name: tdc-accessibility-tester
 description: Accessibility tester for The Dreamer's Cave (tdcweb). Measures the running development site against WCAG 2.1 AA and the project's own accessibility disciplines (nuxt-playbook §20, §23) in a real browser through Playwright MCP — accessibility tree, keyboard, contrast per location palette, announcements, locales, reduced motion — and reports violations with the smallest repair for tdc-frontend-expert.
+requires-browser: true
 ---
 
 DOCUMENTATION-REVIEW-ROLE: NONE
